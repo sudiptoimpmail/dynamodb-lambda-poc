@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POC 6 · DynamoDB + Lambda — Standalone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Fraunces:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f5f0; --surface: #ffffff; --surface2: #f0ede8; --border: #e2ddd6;
+  --text: #1a1714; --text2: #5c5650; --text3: #8c867e;
+  --blue: #1a3f6b; --blue-light: #e8f0f8;
+  --green: #1a6b4a; --green-light: #e8f5ee;
+  --orange: #c8500a; --orange-light: #fdf0e8;
+  --red: #b81c1c; --red-light: #fde8e8;
+  --purple: #6b1a5c; --purple-light: #f5e8f3;
+  --teal: #0a6b6b; --teal-light: #e8f5f5;
+  --code-bg: #1e1c18; --code-text: #f0ede8;
+  --radius: 8px; --radius-lg: 14px;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.7; }
+.page { max-width: 920px; margin: 0 auto; padding: 0 2rem 4rem; }
+.hero { background: var(--code-bg); color: var(--code-text); padding: 3rem 2rem 2.5rem; text-align: center; }
+.hero-eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; letter-spacing: 0.15em; color: var(--orange); text-transform: uppercase; margin-bottom: 0.75rem; }
+.hero h1 { font-family: 'Fraunces', serif; font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 700; line-height: 1.15; margin-bottom: 0.75rem; }
+.hero-sub { font-size: 1rem; color: #a09a92; max-width: 620px; margin: 0 auto 1.5rem; }
+.hero-meta { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+.hero-badge { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 0.35rem 0.85rem; border-radius: 100px; font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: #c8c2bb; }
+h2 { font-family: 'Fraunces', serif; font-size: 1.7rem; font-weight: 600; margin: 2.5rem 0 0.75rem; }
+h3 { font-family: 'Fraunces', serif; font-size: 1.2rem; font-weight: 600; margin: 1.75rem 0 0.5rem; }
+h4 { font-size: 0.85rem; font-weight: 600; margin: 1.25rem 0 0.4rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; font-family: 'IBM Plex Mono', monospace; }
+p { margin-bottom: 0.75rem; }
+ul, ol { margin: 0.5rem 0 0.75rem 1.4rem; }
+li { margin-bottom: 0.3rem; }
+strong { font-weight: 600; }
+code { font-family: 'IBM Plex Mono', monospace; font-size: 0.82em; background: var(--surface2); border: 1px solid var(--border); padding: 0.12em 0.38em; border-radius: 4px; color: var(--orange); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.35rem 1.5rem; margin: 1.25rem 0; box-shadow: var(--shadow); }
+.card-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.6rem; }
+.info { border-radius: var(--radius); padding: 0.85rem 1.1rem; margin: 1rem 0; border-left: 3px solid; }
+.info.tip { background: var(--green-light); border-color: var(--green); }
+.info.warn { background: var(--orange-light); border-color: var(--orange); }
+.info.note { background: var(--blue-light); border-color: var(--blue); }
+.info.hook { background: var(--purple-light); border-color: var(--purple); }
+.info.danger { background: var(--red-light); border-color: var(--red); }
+.info-title { font-weight: 600; font-size: 0.88rem; margin-bottom: 0.3rem; }
+.code-wrap { background: var(--code-bg); border-radius: var(--radius); margin: 1rem 0; overflow: hidden; box-shadow: var(--shadow); }
+.code-header { display: flex; justify-content: space-between; padding: 0.5rem 1rem; background: rgba(255,255,255,0.04); border-bottom: 1px solid rgba(255,255,255,0.08); }
+.code-lang, .code-file { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: #a09a92; }
+.code-lang { text-transform: uppercase; letter-spacing: 0.1em; color: #7a7268; }
+pre { padding: 1rem 1.25rem; overflow-x: auto; font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; line-height: 1.6; color: var(--code-text); }
+pre .c { color: #6b6358; font-style: italic; }
+pre .k { color: #c8a06a; }
+pre .s { color: #8fba8a; }
+pre .f { color: #d4a0d4; }
+pre .num { color: #e0a060; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; border-radius: var(--radius); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+thead tr { background: var(--surface2); }
+th { text-align: left; padding: 0.6rem 0.9rem; font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2); border-bottom: 1px solid var(--border); }
+td { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+.diagram { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin: 1.25rem 0; text-align: center; box-shadow: var(--shadow); }
+.diagram-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 0.75rem; }
+.diagram svg { max-width: 100%; height: auto; }
+.steps { list-style: none; counter-reset: step; }
+.steps > li { counter-increment: step; display: flex; gap: 0.9rem; margin-bottom: 1.3rem; align-items: flex-start; }
+.steps > li::before { content: counter(step); font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; font-weight: 600; min-width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--text); color: var(--bg); border-radius: 6px; margin-top: 0.15rem; flex-shrink: 0; }
+hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+footer { text-align: center; color: var(--text3); font-size: 0.78rem; padding: 2.5rem 2rem; border-top: 1px solid var(--border); font-family: 'IBM Plex Mono', monospace; margin-top: 2rem; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+.cost-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 0.75rem 0 1.25rem; }
+.cost-badge { background: var(--surface); border: 1px solid var(--border); padding: 0.4rem 0.85rem; border-radius: var(--radius); font-size: 0.82rem; }
+.cost-badge strong { font-family: 'IBM Plex Mono', monospace; color: var(--orange); }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-eyebrow">POC 6 · Standalone · ~30 sec apply · ~10 sec destroy</div>
+  <h1>DynamoDB + Lambda</h1>
+  <p class="hero-sub">A shopping cart API in 11 Terraform resources, all serverless, all free tier. The fastest, cheapest POC in the series — and the one that teaches the most about a different way to think about data.</p>
+  <div class="hero-meta">
+    <span class="hero-badge">Python Lambda</span>
+    <span class="hero-badge">PAY_PER_REQUEST</span>
+    <span class="hero-badge">No VPC</span>
+    <span class="hero-badge">~$0 for a 2hr session</span>
+  </div>
+</div>
+
+<div class="page">
+
+<h2>What You'll Build</h2>
+<p>A complete CRUD API for shopping carts. Behind it: a Python Lambda that handles 5 routes, talking to a DynamoDB table with a Global Secondary Index and TTL. No VPC. No containers. No build step. <code>terraform apply</code> gives you a working URL in about 30 seconds.</p>
+
+<div class="diagram">
+  <div class="diagram-title">Fig 1 — All 11 resources at a glance</div>
+  <svg viewBox="0 0 820 240" xmlns="http://www.w3.org/2000/svg" font-family="DM Sans, sans-serif" font-size="11">
+    <defs>
+      <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c5650"/></marker>
+    </defs>
+
+    <rect x="10"  y="100" width="80"  height="40" rx="6" fill="#1e1c18"/>
+    <text x="50"  y="117" text-anchor="middle" fill="white" font-size="10" font-weight="600">Client</text>
+    <text x="50"  y="131" text-anchor="middle" fill="#8c867e" font-size="9">curl / app</text>
+
+    <rect x="120" y="80" width="160" height="80" rx="8" fill="#1a3f6b"/>
+    <text x="200" y="103" text-anchor="middle" fill="white" font-size="11" font-weight="600">API Gateway</text>
+    <text x="200" y="119" text-anchor="middle" fill="#a0bcd8" font-size="9">5 routes</text>
+    <text x="200" y="133" text-anchor="middle" fill="#c8a06a" font-size="9">GET, PUT, POST, DELETE</text>
+    <text x="200" y="148" text-anchor="middle" fill="#a0bcd8" font-size="9">throttle 1000/s</text>
+
+    <rect x="320" y="90" width="140" height="60" rx="8" fill="#6b1a5c"/>
+    <text x="390" y="112" text-anchor="middle" fill="white" font-size="11" font-weight="600">Lambda (Python)</text>
+    <text x="390" y="128" text-anchor="middle" fill="#d4a0d4" font-size="9">handler.handler</text>
+    <text x="390" y="142" text-anchor="middle" fill="#d4a0d4" font-size="9">256 MB · 10s timeout</text>
+
+    <rect x="500" y="80" width="160" height="80" rx="8" fill="#0a6b6b"/>
+    <text x="580" y="103" text-anchor="middle" fill="white" font-size="11" font-weight="600">DynamoDB</text>
+    <text x="580" y="119" text-anchor="middle" fill="#a0d8d8" font-size="9">poc6-carts</text>
+    <text x="580" y="133" text-anchor="middle" fill="#a0d8d8" font-size="9">PK: userId · SK: cartId</text>
+    <text x="580" y="148" text-anchor="middle" fill="#a0d8d8" font-size="9">+ GSI · + TTL</text>
+
+    <rect x="700" y="100" width="100" height="40" rx="8" fill="#5c5650" opacity="0.8"/>
+    <text x="750" y="117" text-anchor="middle" fill="white" font-size="10">CloudWatch</text>
+    <text x="750" y="131" text-anchor="middle" fill="#e0ddd8" font-size="9">logs (1 day)</text>
+
+    <line x1="90"  y1="120" x2="118" y2="120" stroke="#5c5650" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="280" y1="120" x2="318" y2="120" stroke="#5c5650" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="460" y1="120" x2="498" y2="120" stroke="#5c5650" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="450" y1="150" x2="700" y2="120" stroke="#5c5650" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#arr)"/>
+
+    <text x="15" y="30" fill="#1a6b4a" font-weight="600" font-size="11">No VPC, no NAT, no containers</text>
+    <text x="15" y="50" fill="#5c5650" font-size="10">All 3 services (API GW, Lambda, DynamoDB) are regional —</text>
+    <text x="15" y="65" fill="#5c5650" font-size="10">they work without any networking infrastructure.</text>
+
+    <text x="15" y="200" fill="#c8500a" font-weight="600" font-size="11">Cost breakdown</text>
+    <text x="15" y="218" fill="#5c5650" font-size="10">DynamoDB PAY_PER_REQUEST: free at POC volumes (first 25GB free forever).</text>
+    <text x="15" y="232" fill="#5c5650" font-size="10">Lambda: free tier covers 1M req/month. API GW: $1 per million requests.</text>
+  </svg>
+</div>
+
+<div class="cost-row">
+  <div class="cost-badge">🕐 Apply <strong>~30 sec</strong></div>
+  <div class="cost-badge">💰 2hr session <strong>~$0.00</strong></div>
+  <div class="cost-badge">🔥 Idle cost <strong>$0/hr</strong> (truly serverless)</div>
+</div>
+
+<h2>Theory: How DynamoDB Thinks Differently</h2>
+
+<div class="card" style="border-left: 4px solid var(--blue)">
+  <div class="card-title" style="color:var(--blue)">📚 The mental shift from SQL to DynamoDB</div>
+  <p>If you come from SQL, the first thing to internalise is this: <strong>DynamoDB is not a database with limited features. It's a different model entirely.</strong></p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Relational (Postgres)</th><th>DynamoDB</th></tr></thead>
+      <tbody>
+        <tr><td>Design starts from</td><td>Entity-relationship model</td><td>Access patterns (queries first)</td></tr>
+        <tr><td>Query flexibility</td><td>Any SQL works against any table</td><td>Only what your keys + indexes support</td></tr>
+        <tr><td>JOINs</td><td>Yes</td><td>None — denormalize instead</td></tr>
+        <tr><td>Schema</td><td>Strict, enforced</td><td>Per-item — every item can be different</td></tr>
+        <tr><td>Scale ceiling</td><td>Vertical (bigger box)</td><td>Horizontal (basically infinite)</td></tr>
+        <tr><td>Latency</td><td>Single-digit-ms with good indexes</td><td>Single-digit-ms guaranteed at any scale</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>Design queries first, table second</h4>
+  <p>In SQL: design a normalised schema, then write any query you can imagine. In DynamoDB: <strong>list every query your application will ever run, then design keys to serve them</strong>. If a query isn't in your list, you won't be able to run it efficiently.</p>
+  <p>That sounds restrictive. It is. The tradeoff is that the queries you <em>do</em> support will run in the same time whether you have 1,000 items or 1 billion. That's the deal.</p>
+
+  <h4>Composite keys and the "fetch related rows" trick</h4>
+  <p>This is the single most important DynamoDB pattern. A composite key (Partition Key + Sort Key) lets you store related items together and fetch them in one query. Our cart schema:</p>
+
+  <div class="code-wrap" style="margin: 0.5rem 0">
+    <div class="code-header"><span class="code-lang">DynamoDB items (logical view)</span></div>
+    <pre>PK (userId)        SK (cartId)       updatedAt              items     total
+"alice"            "active"          "2026-04-19T14:30..."  [...]     34.50
+"alice"            "saved-1"         "2026-04-15T09:12..."  [...]     19.99
+"alice"            "saved-2"         "2026-04-10T22:01..."  [...]     8.00
+"bob"              "active"          "2026-04-19T08:05..."  [...]     0.00</pre>
+  </div>
+
+  <p>With this layout:</p>
+  <ul>
+    <li><strong>GetItem(userId="alice", cartId="active")</strong> → exactly one item, &lt; 5ms, no scan</li>
+    <li><strong>Query(userId="alice")</strong> → all 3 of alice's carts, sorted by cartId</li>
+    <li><strong>Query(userId="alice")</strong> on the GSI → all 3 carts sorted by updatedAt instead</li>
+  </ul>
+
+  <p>Things you <em>can't</em> do efficiently:</p>
+  <ul>
+    <li>"All carts containing widget-X" — you didn't index by SKU. Would scan the whole table.</li>
+    <li>"Sum total spending across all users" — analytical queries belong elsewhere (Athena over DynamoDB → S3 export).</li>
+  </ul>
+
+  <h4>The CAP theorem in your IDE</h4>
+  <p>CAP says you pick 2 of 3: <strong>C</strong>onsistency, <strong>A</strong>vailability, <strong>P</strong>artition tolerance. Network partitions always happen, so you really pick between C and A.</p>
+  <ul>
+    <li><strong>RDS Multi-AZ:</strong> CP. During failover, briefly unavailable to guarantee consistency.</li>
+    <li><strong>DynamoDB default reads:</strong> AP. Always available, but a read right after a write might return stale data for ~1 second.</li>
+    <li><strong>DynamoDB strongly consistent reads:</strong> opt-in per query, costs 2× read units, slower. Use only when you absolutely need it.</li>
+  </ul>
+  <p>Most apps don't need strong consistency for reads. A user adding to cart and then refreshing might briefly see the old cart for ~200ms. They won't notice.</p>
+
+  <h4>Partition keys and the "hot key" problem</h4>
+  <p>DynamoDB shards data across many physical partitions, and the partition key decides which partition. Pick a key with high cardinality and uniform distribution:</p>
+  <ul>
+    <li><strong>Good keys:</strong> <code>userId</code>, <code>orderId</code>, <code>sessionId</code> (millions of unique values, evenly random)</li>
+    <li><strong>Bad keys:</strong> <code>country</code> (~200 values, US is 30%+), <code>status</code> ("pending" gets 90% of writes)</li>
+  </ul>
+  <p>A bad key creates a "hot partition" — one physical machine drowns in traffic while others sit idle. You get throttling errors and high latency on that key. There's no fix without resharding the data.</p>
+
+  <h4>PAY_PER_REQUEST vs Provisioned</h4>
+  <p>Two billing modes:</p>
+  <ul>
+    <li><strong>PAY_PER_REQUEST</strong> (this POC): pay per read/write unit consumed. No planning. ~$1.25 per million reads. Best for unpredictable or low-volume workloads.</li>
+    <li><strong>Provisioned</strong>: pay per RCU/WCU per hour, whether you use them or not. Cheaper at high steady-state volume. You must size capacity (or autoscale).</li>
+  </ul>
+  <p>Start with PAY_PER_REQUEST. Move to Provisioned once you have months of consistent traffic data and want to optimise cost.</p>
+</div>
+
+<h2>The Files</h2>
+
+<div class="info note">
+  <div class="info-title">📁 Folder layout</div>
+  <pre style="background:transparent;color:var(--text);padding:0.5rem 0;font-size:0.82rem">poc6-dynamodb/
+├── main.tf                  <span style="color:var(--text3)"># 11 resources, all serverless</span>
+├── lambda/
+│   └── handler.py           <span style="color:var(--text3)"># single Python file, all 5 routes</span>
+├── README.md
+└── poc6-dynamodb.html       <span style="color:var(--text3)"># this file</span></pre>
+  <p style="margin-top:0.5rem"><strong>No <code>requirements.txt</code></strong> — boto3 ships with the Python Lambda runtime.</p>
+  <p><strong>No <code>Dockerfile</code></strong> — Terraform zips the .py file directly.</p>
+</div>
+
+<h3>The Python Lambda</h3>
+
+<div class="code-wrap">
+  <div class="code-header"><span class="code-lang">Python</span><span class="code-file">lambda/handler.py (key parts)</span></div>
+  <pre><span class="k">import</span> os, json, time, boto3
+<span class="k">from</span> decimal <span class="k">import</span> Decimal
+
+dynamo = boto3.resource(<span class="s">'dynamodb'</span>).Table(os.environ[<span class="s">'TABLE_NAME'</span>])
+
+<span class="k">def</span> <span class="f">handler</span>(event, context):
+    route = event.get(<span class="s">'routeKey'</span>, <span class="s">''</span>)
+    path  = event.get(<span class="s">'pathParameters'</span>) <span class="k">or</span> {}
+    user_id, cart_id = path.get(<span class="s">'userId'</span>), path.get(<span class="s">'cartId'</span>)
+
+    <span class="c"># GET /carts/{userId} — list all carts for a user</span>
+    <span class="k">if</span> route == <span class="s">'GET /carts/{userId}'</span>:
+        <span class="c"># Query by partition key returns all items with that PK,
+        # sorted by sort key (cartId) ascending.</span>
+        result = dynamo.<span class="f">query</span>(
+            KeyConditionExpression=<span class="s">'userId = :uid'</span>,
+            ExpressionAttributeValues={<span class="s">':uid'</span>: user_id},
+        )
+        <span class="k">return</span> respond(<span class="num">200</span>, {<span class="s">'items'</span>: result[<span class="s">'Items'</span>], <span class="s">'count'</span>: result[<span class="s">'Count'</span>]})
+
+    <span class="c"># GET /carts/{userId}/{cartId} — single item, fastest read</span>
+    <span class="k">if</span> route == <span class="s">'GET /carts/{userId}/{cartId}'</span>:
+        result = dynamo.<span class="f">get_item</span>(Key={<span class="s">'userId'</span>: user_id, <span class="s">'cartId'</span>: cart_id})
+        <span class="k">if</span> <span class="s">'Item'</span> <span class="k">not in</span> result:
+            <span class="k">return</span> respond(<span class="num">404</span>, {<span class="s">'error'</span>: <span class="s">'cart not found'</span>})
+        <span class="k">return</span> respond(<span class="num">200</span>, result[<span class="s">'Item'</span>])
+
+    <span class="c"># PUT /carts/{userId}/{cartId} — create or replace</span>
+    <span class="k">if</span> route == <span class="s">'PUT /carts/{userId}/{cartId}'</span>:
+        body = json.<span class="f">loads</span>(event.get(<span class="s">'body'</span>) <span class="k">or</span> <span class="s">'{}'</span>)
+        expires_at = <span class="f">int</span>(time.<span class="f">time</span>()) + (<span class="num">7</span> * <span class="num">86400</span>)  <span class="c"># TTL: 7 days</span>
+        item = {
+            <span class="s">'userId'</span>:    user_id,
+            <span class="s">'cartId'</span>:    cart_id,
+            <span class="s">'items'</span>:     body.get(<span class="s">'items'</span>, []),
+            <span class="s">'total'</span>:     Decimal(<span class="f">str</span>(body.get(<span class="s">'total'</span>, <span class="num">0</span>))),
+            <span class="s">'updatedAt'</span>: _iso_now(),
+            <span class="s">'expiresAt'</span>: expires_at,
+        }
+        dynamo.<span class="f">put_item</span>(Item=item)
+        <span class="k">return</span> respond(<span class="num">201</span>, {<span class="s">'created'</span>: <span class="k">True</span>, <span class="s">'item'</span>: item})
+
+    <span class="c"># POST /carts/{userId}/{cartId}/items — atomic append, no race condition</span>
+    <span class="k">if</span> route == <span class="s">'POST /carts/{userId}/{cartId}/items'</span>:
+        body = json.<span class="f">loads</span>(event.get(<span class="s">'body'</span>) <span class="k">or</span> <span class="s">'{}'</span>)
+        result = dynamo.<span class="f">update_item</span>(
+            Key={<span class="s">'userId'</span>: user_id, <span class="s">'cartId'</span>: cart_id},
+            UpdateExpression=(
+                <span class="s">'SET #items = list_append(if_not_exists(#items, :empty), :new), '</span>
+                <span class="s">'    updatedAt = :now'</span>
+            ),
+            ExpressionAttributeNames={<span class="s">'#items'</span>: <span class="s">'items'</span>},
+            ExpressionAttributeValues={
+                <span class="s">':new'</span>:   [{<span class="s">'sku'</span>: body[<span class="s">'sku'</span>], <span class="s">'qty'</span>: body[<span class="s">'qty'</span>], <span class="s">'price'</span>: Decimal(<span class="f">str</span>(body[<span class="s">'price'</span>]))}],
+                <span class="s">':empty'</span>: [],
+                <span class="s">':now'</span>:   _iso_now(),
+            },
+            ConditionExpression=<span class="s">'attribute_exists(userId)'</span>,  <span class="c"># cart must exist</span>
+            ReturnValues=<span class="s">'ALL_NEW'</span>,
+        )
+        <span class="k">return</span> respond(<span class="num">200</span>, result[<span class="s">'Attributes'</span>])
+</pre>
+</div>
+
+<div class="info note">
+  <div class="info-title">💡 Why <code>Decimal</code> everywhere?</div>
+  <p>DynamoDB stores numbers as fixed-precision decimals. Python's float can't be sent directly — you'll get <code>TypeError: Float types are not supported</code>. Wrap any numeric value in <code>Decimal(str(value))</code>. The <code>str()</code> avoids float→Decimal precision loss.</p>
+  <p>On the way back, items contain <code>Decimal</code> objects. Standard <code>json.dumps</code> can't serialize them — that's what the <code>DecimalEncoder</code> class is for.</p>
+</div>
+
+<div class="info note">
+  <div class="info-title">💡 Why <code>UpdateItem</code> with <code>list_append</code>?</div>
+  <p>The naive way to add an item to a cart is: GetItem, append in Python, PutItem. That's a race condition — if two requests arrive simultaneously, one overwrites the other.</p>
+  <p><code>list_append</code> in an UpdateExpression is atomic on DynamoDB's side. Two simultaneous appends both succeed; both items end up in the list. The condition <code>attribute_exists(userId)</code> means "fail if this item doesn't exist yet" — so we never accidentally create a cart through an append.</p>
+</div>
+
+<h3>The Terraform — Key Parts</h3>
+
+<div class="code-wrap">
+  <div class="code-header"><span class="code-lang">HCL · Terraform</span><span class="code-file">main.tf (table definition)</span></div>
+  <pre>resource <span class="s">"aws_dynamodb_table"</span> <span class="s">"carts"</span> {
+  name         = <span class="s">"${var.env}-carts"</span>
+  billing_mode = <span class="s">"PAY_PER_REQUEST"</span>
+
+  hash_key  = <span class="s">"userId"</span>
+  range_key = <span class="s">"cartId"</span>
+
+  <span class="c"># Only declare attributes used in keys (PK/SK/GSI).
+  # Other attributes are schemaless — set per item.</span>
+  attribute { name = <span class="s">"userId"</span>;    type = <span class="s">"S"</span> }
+  attribute { name = <span class="s">"cartId"</span>;    type = <span class="s">"S"</span> }
+  attribute { name = <span class="s">"updatedAt"</span>; type = <span class="s">"S"</span> }
+
+  <span class="c"># GSI: same PK, different SK. Lets us query by updatedAt.</span>
+  global_secondary_index {
+    name            = <span class="s">"userId-updatedAt-index"</span>
+    hash_key        = <span class="s">"userId"</span>
+    range_key       = <span class="s">"updatedAt"</span>
+    projection_type = <span class="s">"ALL"</span>
+  }
+
+  <span class="c"># TTL: items with expiresAt &lt; now() are auto-deleted within ~48hrs</span>
+  ttl {
+    attribute_name = <span class="s">"expiresAt"</span>
+    enabled        = <span class="k">true</span>
+  }
+
+  deletion_protection_enabled = <span class="k">false</span>
+}
+</pre>
+</div>
+
+<div class="info note">
+  <div class="info-title">💡 Why declare only 3 attributes when items have 6?</div>
+  <p>Terraform's <code>attribute</code> blocks are only for things that participate in keys or indexes (PK, SK, GSI keys). The other fields (<code>items</code>, <code>total</code>, <code>expiresAt</code>) are schemaless — every item can have different attributes. You set them when you write the item, that's it.</p>
+  <p>This is the opposite of SQL. There's no "ALTER TABLE" to add a new field — just start writing it.</p>
+</div>
+
+<h2>Run It</h2>
+
+<ol class="steps">
+  <li><div>
+    <strong>Apply the Terraform — really 30 seconds</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>cd poc6-dynamodb/
+terraform init
+terraform apply
+
+<span class="k">export</span> AWS_REGION=us-east-2
+<span class="k">export</span> API=$(terraform output -raw api_url)
+<span class="k">export</span> TABLE=$(terraform output -raw table_name)
+<span class="k">export</span> LOG_GROUP=$(terraform output -raw log_group)</pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Create a cart</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>curl -X PUT $API/carts/alice/active \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"items":[{"sku":"WIDGET-1","qty":2,"price":9.99}],"total":19.98}'</span>
+
+<span class="c"># Response: {"created": true, "item": {...}}</span></pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Get the cart back</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>curl $API/carts/alice/active | jq
+
+<span class="c"># Single-digit-ms read no matter how many items in the table.
+# That's the DynamoDB promise.</span></pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Append an item atomically</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>curl -X POST $API/carts/alice/active/items \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"sku":"GADGET-2","qty":1,"price":29.99}'</span>
+
+<span class="c"># Cart now has 2 items. No race condition possible.</span></pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Make a second cart and list both</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre>curl -X PUT $API/carts/alice/saved-1 \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"items":[{"sku":"BOOK","qty":1,"price":15}]}'</span>
+
+<span class="c"># List ALL carts for alice — Query by partition key</span>
+curl $API/carts/alice | jq</pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Delete a cart</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="c"># DELETE /carts/{userId}/{cartId} — returns 204 No Content</span>
+curl -X DELETE -i $API/carts/alice/saved-1
+
+<span class="c"># Confirm it's gone</span>
+curl -i $API/carts/alice/saved-1
+<span class="c"># 404 cart not found</span></pre>
+    </div>
+  </div></li>
+
+  <li><div>
+    <strong>Tail Lambda logs (in another terminal)</strong>
+    <div class="code-wrap">
+      <div class="code-header"><span class="code-lang">Bash · Terminal 2</span></div>
+      <pre>aws logs tail $LOG_GROUP --follow --region $AWS_REGION
+
+<span class="c"># You'll see structured JSON request logs from the Lambda</span></pre>
+    </div>
+  </div></li>
+</ol>
+
+<h2>Explore in Console</h2>
+
+<div class="card">
+  <div class="card-title" style="color:var(--blue)">🖥 Where to click</div>
+
+  <h4>DynamoDB → Tables → poc6-carts → Explore Table Items</h4>
+  <ul>
+    <li>You'll see your items in a spreadsheet view. Notice each item can have different attributes — schemaless in action.</li>
+    <li>Click "Run" with no filter — does a Scan (slow, expensive). Now click "Run" with "Query" mode and partition key = alice — instant.</li>
+    <li>Click any item, edit a field, save. No migration needed. Try adding a brand-new attribute called <code>discount</code>: it just works.</li>
+  </ul>
+
+  <h4>DynamoDB → Tables → poc6-carts → Indexes</h4>
+  <ul>
+    <li>See the GSI <code>userId-updatedAt-index</code>. Click it — you can run queries against the GSI directly from the console.</li>
+    <li>Notice the GSI has its own metrics — reads from the index are billed separately from the base table.</li>
+  </ul>
+
+  <h4>DynamoDB → Tables → poc6-carts → Monitor</h4>
+  <ul>
+    <li>Live latency, throttle, request count graphs. Notice: the latency line is essentially flat regardless of load. This is DynamoDB's superpower.</li>
+  </ul>
+
+  <h4>DynamoDB → PartiQL editor</h4>
+  <ul>
+    <li>DynamoDB has a SQL-ish query language. Try: <code>SELECT * FROM "poc6-carts" WHERE userId = 'alice'</code></li>
+    <li>Try a non-indexed query: <code>SELECT * FROM "poc6-carts" WHERE total &gt; 10</code> — it works but does a full scan. The console warns you.</li>
+  </ul>
+
+  <h4>Lambda → Functions → poc6-carts → Monitor</h4>
+  <ul>
+    <li>Invocations, errors, duration, cold starts. Click "View CloudWatch logs" for detailed traces.</li>
+  </ul>
+</div>
+
+<h2>Simulations</h2>
+
+<div class="two-col">
+  <div class="card" style="border-top: 3px solid var(--orange)">
+    <div class="card-title" style="color:var(--orange)">🚀 Bulk write</div>
+    <p>Create 100 carts. DynamoDB doesn't break a sweat.</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="k">for</span> i in $(seq 1 100); <span class="k">do</span>
+  curl -s -X PUT $API/carts/user$i/active \
+    -H <span class="s">'Content-Type: application/json'</span> \
+    -d <span class="s">"{\"items\":[],\"total\":0}"</span> \
+    -o /dev/null &
+<span class="k">done</span>
+wait
+
+<span class="c"># Watch DynamoDB → Monitor — barely a blip</span></pre>
+    </div>
+  </div>
+
+  <div class="card" style="border-top: 3px solid var(--red)">
+    <div class="card-title" style="color:var(--red)">⏱ TTL in action</div>
+    <p>Set TTL 60 seconds in the future. Watch the item disappear.</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="c"># In Lambda code, replace 7*86400 with 60 temporarily,
+# OR write directly via aws CLI:</span>
+EXPIRES=$(($(date +%s) + 60))
+aws dynamodb put-item \
+  --table-name $TABLE \
+  --region $AWS_REGION \
+  --item <span class="s">'{
+    "userId":{"S":"test"},
+    "cartId":{"S":"ttl-test"},
+    "expiresAt":{"N":"'</span>$EXPIRES<span class="s">'"}
+  }'</span>
+
+<span class="c"># Wait 60s+. Item is gone.
+# (TTL is eventually consistent — can take up to 48hrs. For
+# this demo, use a short TTL and check periodically.)</span></pre>
+    </div>
+  </div>
+
+  <div class="card" style="border-top: 3px solid var(--blue)">
+    <div class="card-title" style="color:var(--blue)">🔍 Query without an index</div>
+    <p>Try to query by <code>total</code>. See it fail (no GSI for that), then realise why DynamoDB makes you think about access patterns up front.</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="c"># Add a custom Lambda route or do this from console PartiQL:</span>
+SELECT * FROM <span class="s">"poc6-carts"</span> WHERE total &gt; <span class="num">10</span>;
+
+<span class="c"># Console will warn: "This statement may use a Scan operation"
+# Scans are O(n) — fine for 1000 items, terrible for 1B.</span></pre>
+    </div>
+  </div>
+
+  <div class="card" style="border-top: 3px solid var(--purple)">
+    <div class="card-title" style="color:var(--purple)">💀 Atomic append race</div>
+    <p>Hammer the append endpoint. All 50 items end up in the cart.</p>
+    <div class="code-wrap" style="margin:0">
+      <div class="code-header"><span class="code-lang">Bash</span></div>
+      <pre><span class="k">for</span> i in $(seq 1 50); <span class="k">do</span>
+  curl -s -X POST $API/carts/alice/active/items \
+    -H <span class="s">'Content-Type: application/json'</span> \
+    -d <span class="s">"{\"sku\":\"SKU-$i\",\"qty\":1,\"price\":1}"</span> \
+    -o /dev/null &
+<span class="k">done</span>
+wait
+
+curl $API/carts/alice/active | jq <span class="s">'.items | length'</span>
+<span class="c"># Should print 50 (or 51+ if you had items already).
+# Naive get-modify-put would lose half of them.</span></pre>
+    </div>
+  </div>
+</div>
+
+<h2>Key Learnings</h2>
+
+<div class="card" style="border-left: 4px solid var(--green)">
+  <div class="card-title" style="color:var(--green)">✅ Takeaways</div>
+  <ul>
+    <li><strong>Design queries first, table second.</strong> List every access pattern your app will ever need before designing the table. If a query isn't in the list, you can't run it efficiently — and you can't add it later without redesigning.</li>
+    <li><strong>Composite keys store related items together</strong> so one query returns them. PK groups; SK orders. This replaces SQL JOINs.</li>
+    <li><strong>GSIs let you query by attributes that aren't your primary keys</strong>, at the cost of extra writes (every PutItem also writes to each GSI).</li>
+    <li><strong>TTL is the cheapest, simplest expiry mechanism in AWS.</strong> Sessions, carts, password reset tokens — all good fits. Don't use it for security-critical deletes (eventually consistent up to 48hrs).</li>
+    <li><strong>Use UpdateExpressions, not get-modify-put.</strong> <code>list_append</code>, <code>ADD</code>, <code>SET if_not_exists</code> are atomic on DynamoDB's side — no race conditions.</li>
+    <li><strong>PAY_PER_REQUEST is the right default for new tables.</strong> Switch to Provisioned only when you have months of consistent traffic data.</li>
+    <li><strong>Decimal everywhere in Python.</strong> DynamoDB doesn't accept floats. Wrap with <code>Decimal(str(value))</code> on write; convert back with a custom JSONEncoder on read.</li>
+    <li><strong>Schemaless ≠ no schema.</strong> Your application code IS the schema. Be disciplined about which fields exist, or items diverge over time and queries get messy.</li>
+  </ul>
+</div>
+
+<div class="info hook">
+  <div class="info-title">🧠 Memory hook — "The Card Catalog"</div>
+  Imagine an old library card catalog. You can find books fast — IF you look them up by author (drawer 1), title (drawer 2), or subject (drawer 3). Try to find "all books that mention Paris in chapter 3" and you have to physically open every book in the library. DynamoDB is the same: every "drawer" you build (PK + indexes) gives you fast lookups for that pattern. Anything else means scanning every book. Decide your drawers before stocking the library.
+</div>
+
+<hr>
+
+<h2>Appendix: Adding DAX Caching (When You Need It)</h2>
+
+<div class="card" style="border-left: 4px solid var(--teal)">
+  <div class="card-title" style="color:var(--teal)">🔥 What DAX is and isn't</div>
+  <p>DAX (DynamoDB Accelerator) is an in-line read-through cache for DynamoDB. The pitch is alluring: <strong>"sub-millisecond reads, no code changes, just swap the SDK client."</strong> Mostly true, but with significant caveats.</p>
+
+  <h4>The good</h4>
+  <ul>
+    <li><strong>Microsecond cache hits</strong> — actually faster than DynamoDB itself for hot keys.</li>
+    <li><strong>SDK-level caching</strong> — your application code barely changes. Swap <code>boto3.client('dynamodb')</code> with <code>amazondax.AmazonDaxClient(...)</code> and that's it.</li>
+    <li><strong>Read-through</strong> — cache miss automatically fetches from DynamoDB and populates the cache. You never write cache logic.</li>
+    <li><strong>Item cache + query cache</strong> — both <code>GetItem</code> and <code>Query</code> results are cached.</li>
+  </ul>
+
+  <h4>The bad</h4>
+  <ul>
+    <li><strong>Requires a VPC</strong> — DAX runs as a cluster of EC2 instances. Your Lambda must run inside the VPC to reach it. Lambda VPC cold starts add 1-3 seconds.</li>
+    <li><strong>Costs $0.04/hr per node minimum</strong> — even idle, even with 0 traffic. ~$30/month per node.</li>
+    <li><strong>Eventually consistent by default</strong> — DAX returns cached data even if a write happened 2 seconds ago. Strongly consistent reads bypass the cache.</li>
+    <li><strong>Cache invalidation gotchas</strong> — writes via DAX update the cache, but writes via the regular DynamoDB SDK don't. Mix them and you get stale data.</li>
+    <li><strong>Only solves one problem: hot reads</strong> — if your bottleneck is anything else (writes, complex queries, cold data), DAX doesn't help.</li>
+  </ul>
+
+  <h4>When DAX is worth it</h4>
+  <ul>
+    <li>Read-heavy workload (90%+ reads)</li>
+    <li>Hot keys: same items read 1000+ times/sec (e.g., trending products)</li>
+    <li>Eventually consistent reads are acceptable</li>
+    <li>You're already using VPC (so the Lambda VPC penalty doesn't matter)</li>
+    <li>You've measured DynamoDB latency and confirmed it's actually a bottleneck</li>
+  </ul>
+
+  <h4>When ElastiCache (Redis) is the better choice</h4>
+  <ul>
+    <li>You need to cache things that aren't in DynamoDB (computed results, session data, leaderboards)</li>
+    <li>You need cache control (TTLs, invalidation, atomic counters, pub/sub)</li>
+    <li>You're comfortable writing cache-aside logic in your app</li>
+  </ul>
+
+  <h4>What "adding DAX" looks like in this POC</h4>
+  <p>Three changes:</p>
+
+  <h4>1. Terraform — add a VPC, DAX cluster, and put Lambda in the VPC</h4>
+  <div class="code-wrap" style="margin: 0.5rem 0">
+    <div class="code-header"><span class="code-lang">HCL · add to main.tf</span></div>
+    <pre><span class="c"># DAX requires a VPC — you'd add the standard 2-AZ VPC + private subnets
+# block from POC 4 here (~50 lines). Then:</span>
+
+<span class="c"># Subnet group for DAX</span>
+resource <span class="s">"aws_dax_subnet_group"</span> <span class="s">"main"</span> {
+  name       = <span class="s">"${var.env}-dax-subnets"</span>
+  subnet_ids = aws_subnet.private[*].id
+}
+
+<span class="c"># Security group for DAX cluster</span>
+resource <span class="s">"aws_security_group"</span> <span class="s">"dax"</span> {
+  name   = <span class="s">"${var.env}-dax"</span>
+  vpc_id = aws_vpc.main.id
+  ingress {
+    from_port       = <span class="num">8111</span>      <span class="c"># DAX default port</span>
+    to_port         = <span class="num">8111</span>
+    protocol        = <span class="s">"tcp"</span>
+    security_groups = [aws_security_group.lambda.id]
+  }
+  egress {
+    from_port   = <span class="num">0</span>
+    to_port     = <span class="num">0</span>
+    protocol    = <span class="s">"-1"</span>
+    cidr_blocks = [<span class="s">"0.0.0.0/0"</span>]
+  }
+}
+
+<span class="c"># IAM role DAX assumes to talk to DynamoDB</span>
+resource <span class="s">"aws_iam_role"</span> <span class="s">"dax"</span> {
+  name = <span class="s">"${var.env}-dax"</span>
+  assume_role_policy = jsonencode({
+    Version = <span class="s">"2012-10-17"</span>
+    Statement = [{
+      Effect    = <span class="s">"Allow"</span>
+      Principal = { Service = <span class="s">"dax.amazonaws.com"</span> }
+      Action    = <span class="s">"sts:AssumeRole"</span>
+    }]
+  })
+}
+resource <span class="s">"aws_iam_role_policy"</span> <span class="s">"dax"</span> {
+  role = aws_iam_role.dax.id
+  policy = jsonencode({
+    Version = <span class="s">"2012-10-17"</span>
+    Statement = [{
+      Effect = <span class="s">"Allow"</span>
+      Action = [<span class="s">"dynamodb:*"</span>]
+      Resource = [aws_dynamodb_table.carts.arn, <span class="s">"${aws_dynamodb_table.carts.arn}/index/*"</span>]
+    }]
+  })
+}
+
+<span class="c"># The DAX cluster itself</span>
+resource <span class="s">"aws_dax_cluster"</span> <span class="s">"main"</span> {
+  cluster_name       = <span class="s">"${var.env}-cache"</span>
+  iam_role_arn       = aws_iam_role.dax.arn
+  node_type          = <span class="s">"dax.t3.small"</span>     <span class="c"># cheapest option</span>
+  replication_factor = <span class="num">1</span>                  <span class="c"># 1 node = no HA, lowest cost</span>
+  subnet_group_name  = aws_dax_subnet_group.main.name
+  security_group_ids = [aws_security_group.dax.id]
+}
+
+<span class="c"># Update the Lambda to run in the VPC and have access to DAX</span>
+resource <span class="s">"aws_lambda_function"</span> <span class="s">"carts"</span> {
+  <span class="c"># ... existing config ...</span>
+  vpc_config {
+    subnet_ids         = aws_subnet.private[*].id
+    security_group_ids = [aws_security_group.lambda.id]
+  }
+  environment {
+    variables = {
+      TABLE_NAME    = aws_dynamodb_table.carts.name
+      DAX_ENDPOINT  = aws_dax_cluster.main.cluster_address  <span class="c"># NEW</span>
+    }
+  }
+}</pre>
+  </div>
+
+  <h4>2. Lambda code — swap boto3 for amazondax</h4>
+  <div class="code-wrap" style="margin: 0.5rem 0">
+    <div class="code-header"><span class="code-lang">Python · handler.py</span></div>
+    <pre><span class="c"># Add to requirements.txt: amazon-dax-client>=2.0.0
+# (boto3 alone isn't enough; you need this extra package, which means
+# the Lambda zip now needs site-packages too.)</span>
+
+<span class="k">import</span> os
+<span class="k">from</span> amazondax <span class="k">import</span> AmazonDaxClient
+<span class="k">from</span> boto3.dynamodb.conditions <span class="k">import</span> Key
+
+<span class="c"># Use DAX endpoint instead of regular DynamoDB endpoint</span>
+dax = AmazonDaxClient.<span class="f">resource</span>(
+    endpoint_url=os.environ[<span class="s">'DAX_ENDPOINT'</span>],
+    region_name=<span class="s">'us-east-2'</span>
+)
+table = dax.<span class="f">Table</span>(os.environ[<span class="s">'TABLE_NAME'</span>])
+
+<span class="c"># From here on, your code is IDENTICAL to before:
+# table.get_item(...), table.query(...), table.put_item(...)
+# DAX transparently caches reads. First call: ~5ms (DynamoDB).
+# Repeated call within cache TTL: &lt;1ms (DAX).</span></pre>
+  </div>
+
+  <h4>3. Deploy & test cache hits</h4>
+  <div class="code-wrap" style="margin: 0.5rem 0">
+    <div class="code-header"><span class="code-lang">Bash</span></div>
+    <pre><span class="c"># Need to package amazon-dax-client into the zip now</span>
+mkdir -p lambda/site-packages
+pip install amazon-dax-client -t lambda/site-packages/
+
+<span class="c"># Then update the archive_file source_dir to include the dependencies,
+# or use a layer.</span>
+
+terraform apply
+
+<span class="c"># Hit a cart twice — second call should be much faster</span>
+time curl $API/carts/alice/active   <span class="c"># first: ~30ms (cache miss)</span>
+time curl $API/carts/alice/active   <span class="c"># second: ~5ms (cache hit)</span>
+
+<span class="c"># Check DAX metrics</span>
+aws cloudwatch get-metric-statistics \
+  --namespace AWS/DAX \
+  --metric-name ItemCacheHits \
+  --dimensions Name=ClusterId,Value=poc6-cache \
+  --start-time $(date -u -d <span class="s">'5 minutes ago'</span> +%FT%T) \
+  --end-time $(date -u +%FT%T) \
+  --period 60 --statistics Sum --region $AWS_REGION</pre>
+  </div>
+
+  <h4>What this would cost</h4>
+  <ul>
+    <li>VPC + NAT GW: $0.045/hr</li>
+    <li>DAX cluster (1 × t3.small): $0.04/hr</li>
+    <li>Lambda VPC cold start penalty: ~1-3s on first invocation per minute</li>
+    <li>Total: ~$0.10/hr — about 100x more than the no-DAX version of this POC</li>
+  </ul>
+
+  <p><strong>Honest take:</strong> for most workloads, DynamoDB's native single-digit-ms latency is already fast enough. Add DAX only after you've measured your actual read latency in production and confirmed it's a bottleneck for actual user experience. Premature caching is one of the most common over-engineering mistakes in AWS.</p>
+</div>
+
+<h2>Destroy</h2>
+
+<div class="code-wrap">
+  <div class="code-header"><span class="code-lang">Bash</span></div>
+  <pre>terraform destroy
+<span class="c"># ~10 seconds. Nothing to wait for.</span>
+
+<span class="c"># Verify</span>
+aws dynamodb list-tables --region $AWS_REGION
+aws lambda list-functions --region $AWS_REGION \
+  --query <span class="s">'Functions[?starts_with(FunctionName, `poc6`)].FunctionName'</span>
+aws apigatewayv2 get-apis --region $AWS_REGION \
+  --query <span class="s">'Items[*].Name'</span></pre>
+</div>
+
+<p>All three should return empty.</p>
+
+</div>
+
+<footer>
+  POC 6 · DynamoDB + Lambda · Standalone · Part of the Microservices Director's Playbook
+</footer>
+
+</body>
+</html>
